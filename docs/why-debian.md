@@ -2,7 +2,7 @@
 
 # Why I’m planning a move from Proxmox to Debian
 
-**Decision under review** · Run Debian 13 directly on the mini PC, keep the host headless and use virtual machines only where isolation is worth the extra work.
+**Decision under review** · Run Debian 13 directly on the mini PC, keep the host headless and use virtual machines only where isolation is worth the extra work. The [network setup and recovery guide](debian-networking.md) describes how to test the first boot without Ethernet.
 
 ## What changed
 
