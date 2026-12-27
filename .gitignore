@@ -1,0 +1,48 @@
+# Real configuration and private notes
+.env
+.env.*
+!.env.example
+*.env
+*.local
+*.nmconnection
+*.conf
+private/
+secrets/
+credentials/
+screenshots/
+
+# Authentication material and certificates
+*.key
+*.pem
+*.pfx
+*.p12
+id_rsa*
+id_ed25519*
+authorized_keys
+known_hosts
+*.state
+
+# Service data, backups, logs and network captures
+data/
+volumes/
+backups/
+*.sqlite*
+*.db
+*.sql
+*.dump
+*.bak
+*.log
+*.pcap*
+*.tar
+*.gz
+*.zst
+*.zip
+*.iso
+*.img
+*.qcow2
+
+# Local editor files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
