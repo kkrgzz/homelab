@@ -19,12 +19,12 @@ The four tests ran in sequence with Wi-Fi power saving off. I checked channel 36
 
 ## Pre-migration inventory
 
-The mini PC was running Proxmox VE 9.2.21 during this check. These observations describe the host before the planned Debian installation.
+The mini PC was running Proxmox VE 9.2.21 during this check. See the [Debian reboot results](debian-networking.md#first-reboot) for the current host.
 
 | Component | Observed on the mini PC | Still to check |
 | --- | --- | --- |
-| Wi-Fi | Intel AX210 using `iwlwifi`, confirmed 80 MHz on channel 36 after initially using 20 MHz on channel 44 | Check the band after a reconnect and repeat the measurements for consistency |
-| Ethernet | Realtek RTL8125 using `r8169`. The interface was down. | Wired operation when a cable is available |
+| Wi-Fi | Intel AX210 (Typhoon Peak), PCI ID `8086:2725`, subsystem `8086:0024`, driver `iwlwifi`. The link went from 20 MHz on channel 44 to 80 MHz on channel 36. | Repeat the throughput tests on Debian. |
+| Ethernet | Realtek RTL8125, PCI ID `10ec:8125`, driver `r8169`. The interface was down. | Wired operation when a cable is available |
 | Remote access | All ten follow-up Tailscale probes and the post-transfer status check showed a direct LAN endpoint. | Check the route during a repeat run and test access from outside the home. |
 | Storage | The Samsung NVMe was present. I had deliberately unplugged the Seagate USB disk. | Reconnect the external drive only for the storage test. |
 
@@ -32,7 +32,7 @@ I left the USB disk disconnected to separate network testing from disk performan
 
 ### Wi-Fi check before replacing the OS
 
-The [Linux wireless driver documentation](https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html) lists AX210 support from kernel 5.10. [Debian 13 shipped with Linux 6.12](https://www.debian.org/News/2025/20250809) and offers [Intel wireless firmware](https://packages.debian.org/trixie/firmware-iwlwifi). I still need to test association and reconnection on this particular machine using a live USB.
+The [Linux wireless driver documentation](https://wireless.docs.kernel.org/en/latest/en/users/drivers/iwlwifi.html) lists AX210 support from kernel 5.10. [Debian 13 shipped with Linux 6.12](https://www.debian.org/News/2025/20250809) and offers [Intel wireless firmware](https://packages.debian.org/trixie/firmware-iwlwifi). I used the netinst installer and tested reconnection on the installed system.
 
 I used the running `wpa_supplicant` service to take a radio reading without changing the active connection.
 

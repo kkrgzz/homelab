@@ -1,8 +1,8 @@
 [Homelab](../README.md) / Decisions
 
-# Why I’m planning a move from Proxmox to Debian
+# Why I moved from Proxmox to Debian
 
-**Decision under review** · Run Debian 13 directly on the mini PC, keep the host headless and use virtual machines only where isolation is worth the extra work. The [network setup and recovery guide](debian-networking.md) describes how to test the first boot without Ethernet.
+**Decision** · I installed Debian 13 directly on the mini PC. I’ll use virtual machines where isolation is worth the extra work. The [network setup and recovery guide](debian-networking.md) records how the host reconnected without Ethernet after a reboot.
 
 ## What changed
 
@@ -10,7 +10,7 @@ I installed Proxmox to learn virtualization. It let me experiment with services 
 
 The other weak point was storage. During a Jellyfin trial, media access became unreliable. Uploads through a web file manager felt slow, and I spent a lot of time fixing permissions. I didn’t record transfer rates or logs, so the cause is still open.
 
-## What I’d change
+## Service and network choices
 
 | Need | Proposed choice | How I’ll know it works |
 | --- | --- | --- |
@@ -22,11 +22,11 @@ The other weak point was storage. During a Jellyfin trial, media access became u
 
 The desktop’s wired connection ends at the home router. The mini PC still needs a reliable wireless path. On a typical Wi-Fi client connection, bridging multiple guest devices can require extra routing or NAT. With the main apps on Debian, I can use [libvirt’s NAT network](https://libvirt.org/formatnetwork.html#nat-based-network) for outbound traffic from a guest. Inbound access and restrictions on guest access to home devices need separate rules.
 
-## What I’d give up
+## Trade-offs
 
 Proxmox puts guest consoles, snapshots and backups in one place. With Debian I’ll be responsible for documenting how each app stores and restores its data. Compose projects share a Docker host, so I’ll use a disposable VM for experiments that need broad privileges.
 
-I’d keep Proxmox if the live USB cannot reliably connect to Wi-Fi or if managing several independent VMs becomes the main use of the server. A slow transfer alone is a reason to [measure the connection](network-baseline.md) before changing the OS.
+I’d reconsider Proxmox if managing several independent VMs becomes the main use of the server. The [network measurements](network-baseline.md) showed that changing the Wi-Fi settings already improved throughput and latency on Proxmox. I chose Debian to simplify day-to-day management.
 
 ## Implementation references
 
