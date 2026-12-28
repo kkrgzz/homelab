@@ -41,7 +41,8 @@ I’ll create these as services need them. The names are examples. `study-app` s
 ├── backups/
 │   ├── study-app/
 │   ├── dockge/
-│   └── valheim/
+│   ├── valheim/
+│   └── jellyfin/
 └── shared/
     ├── downloads/
     └── transfer/
@@ -49,9 +50,10 @@ I’ll create these as services need them. The names are examples. `study-app` s
 /mnt/media/                   External USB disk, once mounted
 ├── movies/
 ├── series/
-├── music/
-└── photos/                   Optional, after a separate backup is in place
+└── music/                    Read-only library for Jellyfin
 ```
+
+Photos are outside this media tree for now. See the [storage plan](storage-and-recovery.md#where-data-will-live) for the primary copy and backups.
 
 ## Where a new service puts its data
 
@@ -63,18 +65,13 @@ I’ll create these as services need them. The names are examples. `study-app` s
 | Files exchanged with Windows | A specific folder under `/srv/shared/` | Move anything worth keeping out of the transfer folder. |
 | A media library | Selected subdirectories of `/mnt/media/` | A separate copy of irreplaceable files. |
 
-**Study app recovery** · If the app stores uploads and a database separately, copying `/opt/stacks/study-app/` alone misses both. I’ll keep the private settings, uploads and a consistent database export together under `/srv/backups/study-app/` and copy them to another device. A second folder on the same NVMe cannot protect against drive failure.
+A copy of `/opt/stacks/` captures project definitions and local settings. For uploads, named volumes and other application state, use the [recovery checklist](storage-and-recovery.md#before-a-rebuild).
 
 ## Keeping experiments separate
 
 I use one [Dockge project directory](https://github.com/louislam/dockge#can-i-manage-existing-stacks) per app and prefix experiments with `test-`. Compose normally derives the [project name](https://docs.docker.com/compose/how-tos/project-name/) from that directory.
 
-For a restore test, I’d take these steps.
-
-1. Give `test-study-app` its own host port, a fresh database volume and a copy of the uploads under `/srv/appdata/test-study-app/`.
-2. Check for a production database URL, a live bind mount or an explicit [volume name](https://docs.docker.com/reference/compose-file/volumes/#name) that bypasses project naming.
-3. Restore a saved lesson, restart the test project and check that progress survived.
-4. Review the project’s volumes before removing it. [`docker compose down -v`](https://docs.docker.com/reference/cli/docker/compose/down/) can delete them.
+The prefix helps me spot a temporary app in the panel. It cannot prevent two projects from sharing a database URL, a bind mount or a custom [volume name](https://docs.docker.com/reference/compose-file/volumes/#name). I check these before a [test restore](storage-and-recovery.md#restore-the-study-app). I also check volume ownership before cleanup because [`docker compose down -v`](https://docs.docker.com/reference/cli/docker/compose/down/) can delete the project’s volumes.
 
 ## Permissions and the USB disk
 

@@ -2,7 +2,7 @@
 
 # Getting a headless Debian 13 server back online
 
-**Status** · Debian 13 is running. The host reconnected over Wi-Fi after a reboot with NetworkManager 1.52.1. The [earlier performance measurements](network-baseline.md) came from Proxmox.
+**Status** · [Debian 13 is installed](debian-installation.md). The host reconnected over Wi-Fi after a reboot with NetworkManager 1.52.1. The [earlier performance measurements](network-baseline.md) came from Proxmox.
 
 ## First reboot
 
@@ -14,7 +14,7 @@ I installed Debian 13.8.0 from the amd64 netinst image. The installed system ini
 | `home-auto` | `wlp3s0` | 10 | 600 | Saved with no band restriction. Automatic fallback still needs a test. |
 | `home-wired` | `eno1` | −999 | 100 | Saved with automatic connection enabled. The cable was unplugged. |
 
-The host resolved `deb.debian.org` and received three IPv6 replies with a mean round trip of 23.966 ms. This checks DNS and IPv6 reachability at that moment. A cold boot without a local login, Wi-Fi fallback, Ethernet preference and off-site SSH remain open tests.
+The host resolved `deb.debian.org` and received three IPv6 replies with a mean round trip of 23.966 ms. This checks DNS and IPv6 reachability at that moment. A cold boot without a local login, Wi-Fi fallback and Ethernet preference still need testing.
 
 ## Settings to keep
 
@@ -39,7 +39,7 @@ ip -br link
 
 ## Prepare the installed system
 
-Run the remaining Linux commands from **a local root Bash shell on the new Debian host**. Changing the active profile can drop SSH and Tailscale together. Run one command at a time, especially at interactive prompts. Stop on any error. Keep the installer’s working network path until all packages are available.
+For the network changes below, sign in at the **local console** as the regular Debian user and run `sudo -i` to enter a root Bash shell. After a reboot, run `sudo -i` again before the Linux checks in this guide. Changing the active profile can drop SSH and Tailscale together. Run one command at a time, especially at interactive prompts. Stop on any error. Keep the installer’s working network path until all packages are available.
 
 ```bash
 apt-get update
@@ -59,7 +59,7 @@ backup=$(mktemp -d /root/network-before-nm.XXXXXXXX) &&
   printf 'Private backup in %s\n' "$backup"
 ```
 
-Record the backup path privately. Keep ifupdown in control until the new profiles are saved. The backup can contain the Wi-Fi password.
+Record the backup path privately. Keep ifupdown in control until the new profiles are saved. The backup can contain the Wi-Fi password. It covers the installer’s ifupdown configuration. Save NetworkManager profiles separately after the handover.
 
 ## Set up Wi-Fi once
 
@@ -154,7 +154,7 @@ auto lo
 iface lo inet loopback
 ```
 
-Reboot from the console and check the active profile before relying on remote access. To undo this change, restore the original `interfaces` file from the private backup’s `network` directory and reboot. The installer used ifupdown, which is still installed. A commented password is still sensitive.
+Reboot from the console and check the active profile before relying on remote access. To undo this change, restore the original `interfaces` file from the private backup’s `network` directory and reboot. The installer used ifupdown, which is still installed. A commented password is still sensitive. I keep both `/etc/network` and `/etc/NetworkManager/system-connections/` out of this repo.
 
 ## Acceptance tests
 
@@ -174,56 +174,12 @@ ip -6 route show default
 | Cold boot, no cable | Wi-Fi connects without a password prompt. At the current location, look for 5180 MHz, 80 MHz and `Power save: off`. |
 | Fallback | Activate `home-auto` locally and confirm reachability and power saving off. When a 2.4 GHz-only test is possible, verify automatic fallback at boot too. |
 | Cable in, then out | Route metrics favor Ethernet when both routes exist. After unplugging, a new connection succeeds via Wi-Fi. Test each available IP family. |
-| Local performance | From the wired desktop, repeat the [ping checks](network-baseline.md#isolate-wi-fi-power-saving) and both [TCP directions](network-baseline.md#receiver-results). Use the new interface and address. The earlier speeds are reference measurements. |
-| Remote administration | After Tailscale and SSH are set up, use a separate device on mobile data to reconnect after a reboot. Keep the local console available until this passes. |
+| Local performance | Use the [Debian repeat test](network-baseline.md#repeat-the-test-on-debian) with the wired desktop. Compare both directions with the old host’s results. |
+| Remote administration | Follow the [off-site checks](remote-access.md#checks-outside-the-home) from a trusted device on mobile data. Keep the local console available for boot tests. |
 
 ## Remote access
 
-**Verified at home** · Debian joined the tailnet with Tailscale 1.106.6. The daemon was active and enabled at boot. The SSH server’s ED25519 host key matched the key saved for its LAN address. From Windows, I unlocked my private key locally and reached a Debian shell over Tailscale with the client limited to public key authentication. I haven’t checked whether this connection was direct or relayed.
-
-For a fresh installation, follow the [Tailscale instructions for Debian Trixie](https://pkgs.tailscale.com/stable/#debian-trixie), run `sudo tailscale up` and complete sign-in privately. Use `tailscale ip -4` on Debian to identify the new node. This setup uses the host’s existing OpenSSH service over Tailscale. [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh) is a separate feature.
-
-### Repeat the login test
-
-1. Keep the LAN session open. On the trusted Debian console, use `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` to read the ED25519 fingerprint.
-2. Use a Windows account whose public key is already installed for the Debian user. In a second PowerShell window, enter the Tailscale address, Debian username and local private key path. Compare the fingerprint before accepting a new host key. Stop on any mismatch.
-
-```powershell
-$peer = Read-Host 'Debian Tailscale IPv4'
-$account = Read-Host 'Debian username'
-$key = Read-Host 'Full path to the private key on Windows'
-tailscale ping $peer
-ssh -i $key -o IdentitiesOnly=yes -o PreferredAuthentications=publickey -o HostKeyAlgorithms=ssh-ed25519 "$account@$peer"
-```
-
-3. Run `whoami` in the new shell and verify the account. Keep a working session open while testing any changes to SSH authentication.
-
-### Windows shortcut
-
-I configured a host alias in the Windows user’s private `~/.ssh/config`. I checked the resolved account, Tailscale address, identity file and strict host key checking with [`ssh -G`](https://man.openbsd.org/ssh.1#G). This check reads the configuration without connecting.
-
-**Verified with the [Windows SSH agent](https://learn.microsoft.com/en-us/windows-server/administration/openssh/openssh_keymanagement)** · I set the service to start automatically and loaded the key with `ssh-add`. The first command below returned the expected Debian username without prompting. The second opened an interactive shell. Both tests used the same Windows account at home.
-
-```powershell
-$serverAlias = Read-Host 'Local SSH alias'
-ssh -o BatchMode=yes $serverAlias whoami
-ssh $serverAlias
-```
-
-### Password access from another device
-
-I keep SSH password login enabled for my regular Debian account so I can use another trusted device without copying my private key. The Windows shortcut requests only public key authentication. On Debian, [`sshd -T`](https://manpages.debian.org/trixie/openssh-server/sshd.8.en.html) reported `pubkeyauthentication yes` and `passwordauthentication yes`. The [root login setting](https://manpages.debian.org/trixie/openssh-server/sshd_config.5.en.html#PermitRootLogin) blocks password login for root. I use my regular account and `sudo` for administration.
-
-On another trusted device, use `ssh user@host` with the Debian username and the server’s LAN address at home or its Tailscale address from an authorized device. Verify the host fingerprint on first use. Enter the Debian account password only at the SSH prompt.
-
-To test password access from Windows, keep the current session open. In a second PowerShell window, [override the shortcut for one connection](https://man.openbsd.org/ssh_config#DESCRIPTION). The expected result is the Debian username after entering the account password.
-
-```powershell
-$serverAlias = Read-Host 'Local SSH alias'
-ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password $serverAlias whoami
-```
-
-**Off-site test pending** · Connect the trusted client to a mobile hotspot and disconnect it from the home LAN. Leave the server on its home Wi-Fi. Test the login, then repeat after a reboot before anyone signs in locally. Record outcomes only. Keep login links, fingerprints, addresses and peer listings private.
+Exit the root shell with `exit` and continue as your regular Debian user. The [remote access guide](remote-access.md) covers the first LAN login, Tailscale, the Windows SSH key and agent, password access and the two private HTTPS routes.
 
 ## Moving house
 

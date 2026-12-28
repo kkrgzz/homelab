@@ -6,6 +6,10 @@
 *.local
 *.nmconnection
 *.conf
+*.conf.pre-serve
+network-before-nm.*/
+interfaces
+interfaces.d/
 private/
 secrets/
 credentials/

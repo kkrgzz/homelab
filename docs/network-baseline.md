@@ -1,8 +1,10 @@
-[Homelab](../README.md) / Networking
+[Homelab](../README.md) / Measurements
 
 # What slowed down file uploads?
 
-This is the measurement log from the Proxmox host. For a fresh install, follow the [Debian networking guide](debian-networking.md). The original interface names and temporary radio changes below belong to the old installation.
+**The biggest measured gain came from Wi-Fi.** After changing the primary channel, the mini PC negotiated 80 MHz and the first upload test rose from 198 to 762 Mbit/s. A separate comparison showed that the Tailscale path also mattered. I didn’t measure the old file manager or USB disk in isolation.
+
+These results are from **Proxmox VE 9.2.21**. For the current installation, see [Debian networking](debian-networking.md). To reproduce the measurements, jump to the [Debian test](#repeat-the-test-on-debian), [file copies](#compare-file-transfers-and-storage) or [router QoS](#router-qos-under-upload-load).
 
 **Decision** · Use the LAN address for large media uploads at home. Keep Tailscale available for remote access. The largest difference appeared when the desktop sent data to the mini PC.
 
@@ -11,11 +13,41 @@ This is the measurement log from the Proxmox host. For a fresh install, follow t
 | Desktop → mini PC (media upload) | 626 Mbit/s | 301 Mbit/s | 51.9% lower |
 | Mini PC → desktop (playback direction) | 493 Mbit/s | 441 Mbit/s | 10.5% lower |
 
-The four tests ran in sequence with Wi-Fi power saving off. I checked channel 36 and 80 MHz on the mini PC before the first transfer. These are single 15-second TCP runs. The original file manager, disk writes and playback from outside the home still need separate checks.
+The four tests ran in sequence with Wi-Fi power saving off. I checked channel 36 and 80 MHz on the mini PC before the first transfer. These are single 15-second TCP runs. Playback from outside the home still needs a separate test.
 
 **Latency result** · After Wi-Fi power saving was turned off, median ping time to the mini PC fell from **58 to 2 ms over the LAN** and **38 to 3 ms through Tailscale**.
 
 **Internet result** · I [kept router QoS enabled](#router-qos-under-upload-load) for gaming. Median latency during uploads fell to 22–24 ms in two runs. Upload speed fell to about 35 Mbit/s from about 60 Mbit/s.
+
+## Local network results
+
+The Windows desktop reported a 1 Gbps Ethernet link and a 286.8 Mbps Wi-Fi link. Both figures came from the desktop. They tell me neither the mini PC’s Wi-Fi speed nor the actual file transfer rate.
+
+The local path is **desktop → Ethernet → home router → Wi-Fi → mini PC**. Windows selected `Ethernet` for the mini PC’s local IPv4 address during the first attempt.
+
+### Receiver results
+
+| Path and direction | Receiver average | Duration | Wi-Fi frequency |
+| --- | --- | --- | --- |
+| Desktop → mini PC, initial | 119 Mbit/s (14.9 MB/s) | 15.08 s | Last observed at 2427 MHz before the run |
+| Mini PC → desktop, initial | 164 Mbit/s (20.5 MB/s) | 15.02 s | 2427 MHz immediately before and after |
+| Desktop → mini PC, 5 GHz channel 44 | 198 Mbit/s (24.75 MB/s) | 15.06 s | 5220 MHz, 20 MHz throughout sampling |
+| Mini PC → desktop, 5 GHz channel 44 | 176 Mbit/s (22 MB/s) | 15.00 s | 5220 MHz, 20 MHz throughout sampling |
+| Desktop → mini PC, 5 GHz channel 36 | 762 Mbit/s (95.25 MB/s) | 15.04 s | 5180 MHz, 80 MHz before testing |
+| Mini PC → desktop, 5 GHz channel 36 | 596 Mbit/s (74.5 MB/s) | 15.00 s | 5180 MHz, 80 MHz before testing |
+| Desktop → mini PC, LAN, power saving off | 626 Mbit/s (78.25 MB/s) | 15.05 s | 5180 MHz, 80 MHz before testing |
+| Mini PC → desktop, LAN, power saving off | 493 Mbit/s (61.625 MB/s) | 15.00 s | 5180 MHz, 80 MHz before testing |
+| Desktop → mini PC, Tailscale, power saving off | 301 Mbit/s (37.625 MB/s) | 15.09 s | 5180 MHz, 80 MHz before testing |
+| Mini PC → desktop, Tailscale, power saving off | 441 Mbit/s (55.125 MB/s) | 15.01 s | 5180 MHz, 80 MHz before testing |
+
+The first six tests used TCP port 5202, one stream and the receiver’s average. Relative to the channel 44 tests, throughput in the first channel 36 pair reached **3.85×** the rate to the mini PC and **3.39×** the rate to the desktop. The first upload has no in-transfer frequency sample. Channel 36 was verified before testing. Repeat each direction on a verified band before treating these gains as typical.
+
+In the reverse tests, the mini PC reported [TCP retransmissions](https://raw.githubusercontent.com/esnet/iperf/master/src/tcp_info.c) as the sender. The count fell from 203 initially to 11 on channel 44 and 2 in the first channel 36 test. The later comparison recorded 4 over the LAN and 0 over Tailscale. These counts do not give a packet loss percentage or identify the cause.
+
+The TCP result measures the local path. File copies also depend on storage and application behavior. A local Tailscale test does not predict the upload capacity of the home internet connection when streaming away from home.
+
+<details>
+<summary>Original hardware, router readings and wireless profile checks</summary>
 
 ## Pre-migration inventory
 
@@ -42,19 +74,13 @@ wpa_cli -i wlp3s0 signal_poll
 
 | Radio reading | Observed value |
 | --- | --- |
-| Primary frequency | 2427 MHz, channel 4 in the 2.4 GHz band |
+| Primary frequency | 2427 MHz, [channel 4 in the 2.4 GHz band](https://www.cisco.com/en/US/docs/solutions/Enterprise/Mobility/emob30dg/RFDesign.html) |
 | Channel width and center | 40 MHz, centered at 2437 MHz |
 | Reported transmit link rate | 286 Mbit/s |
 | RSSI | −9 dBm instantaneous, −10 dBm average, −16 dBm average beacon |
 | Noise | Unavailable. The driver returned the sentinel value `9999`. |
 
-The reported signal was unusually strong. I’ll repeat the reading during a transfer. The rate describes the mini PC’s transmit direction at one instant. Uploading a file from the desktop uses the opposite direction. Neither sustained throughput nor the effect of Tailscale can be inferred from this reading.
-
-### Desktop connection
-
-The Windows desktop reported a 1 Gbps Ethernet link and a 286.8 Mbps Wi-Fi link. Both figures came from the desktop. They tell me neither the mini PC’s Wi-Fi speed nor the actual file transfer rate.
-
-The local path is **desktop → Ethernet → home router → Wi-Fi → mini PC**. Windows selected `Ethernet` for the mini PC’s local IPv4 address during the first attempt.
+The reported signal was unusually strong. The rate describes the mini PC’s transmit direction at one instant. Uploading a file from the desktop uses the opposite direction. Neither sustained throughput nor the effect of Tailscale can be inferred from this reading.
 
 ### Router check before changing any settings
 
@@ -67,7 +93,7 @@ The [Mercusys MB520-5G](https://www.mercusys.com/en/product/5g-4g-router/mb520-5
 | Advanced → Network → Mobile WAN | Internal antennas, 5G/4G/3G mode, automatic band and network selection |
 | Advanced → Wireless → Wireless Settings | Band steering on. Automatic channel and width on 2.4 GHz. Channel 44 at 80 MHz on 5 GHz. |
 
-The [signal readings](https://wiki.teltonika-networks.com/view/Mobile_Signal_Strength_Recommendations) suggest moderate received power and a clean signal at that instant. I kept the original position and settings. The readings cannot predict evening congestion or sustained upload speed.
+The [signal readings](https://wiki.teltonika-networks.com/view/Mobile_Signal_Strength_Recommendations) suggest moderate received power and a clean signal at that instant. I kept the original position and mobile WAN settings. The readings cannot predict evening congestion or sustained upload speed.
 
 With [band steering](https://www.mercusys.com/ph/faq-1033/), both bands can share one name. I ran a [scan](https://w1.fi/wpa_supplicant/devel/ctrl_iface_page.html) from the mini PC without changing its connection settings. The filter keeps network names and hardware addresses out of the output.
 
@@ -116,14 +142,10 @@ All three profile queries returned `FAIL`. The [supplicant implementation](https
 
 The transmit link rate changed while the frequency and width stayed the same. I measured TCP throughput in both directions before changing any router settings.
 
-### Plan for comparing connections
+</details>
 
-1. Keep the current placement as the reference. Take two more readings of signal power (RSRP), quality (RSRQ) and signal-to-interference-plus-noise ratio (SINR). Use separate rows for LTE and 5G if both appear.
-2. If reception fluctuates, rotate the router in place. Let it settle and repeat the readings. Record any change of band or network type. Return to the original orientation to see whether the difference repeats.
-3. Keep the 2.4 GHz connection available for remote administration. Measure the local path before trying 5 GHz. Compare upload and playback directions separately.
-4. Evaluate the mobile connection from the wired desktop. Compare upload, download and latency at similar times of day. Keep these internet results separate from the local TCP table.
-
-## 1. Check the local path
+<details>
+<summary>Proxmox only · Reproducing the first LAN test and resolving the port conflict</summary>
 
 Run this in PowerShell on the desktop. Use the local address of the device serving the files. If the file service runs in a VM with its own address, use that address.
 
@@ -183,26 +205,10 @@ iperf3.exe -c $mini -p 5202 -t 15 -i 0 -R
 
 Record each `receiver` summary. Once both runs finish, stop the temporary server with Ctrl+C or let it time out. Check the frequency again with `wpa_cli -i wlp3s0 signal_poll | grep '^FREQUENCY='`. If the frequency changed, repeat the pair before attributing the result to one band. For a later Tailscale comparison, bind the server to the host’s Tailscale IPv4 address, target that address from the desktop and verify the Tailscale path separately. The Ethernet check above is for the local test.
 
-### Receiver results
+</details>
 
-| Path and direction | Receiver average | Duration | Wi-Fi frequency |
-| --- | --- | --- | --- |
-| Desktop → mini PC, initial | 119 Mbit/s (14.9 MB/s) | 15.08 s | Last observed at 2427 MHz before the run |
-| Mini PC → desktop, initial | 164 Mbit/s (20.5 MB/s) | 15.02 s | 2427 MHz immediately before and after |
-| Desktop → mini PC, 5 GHz channel 44 | 198 Mbit/s (24.75 MB/s) | 15.06 s | 5220 MHz, 20 MHz throughout sampling |
-| Mini PC → desktop, 5 GHz channel 44 | 176 Mbit/s (22 MB/s) | 15.00 s | 5220 MHz, 20 MHz throughout sampling |
-| Desktop → mini PC, 5 GHz channel 36 | 762 Mbit/s (95.25 MB/s) | 15.04 s | 5180 MHz, 80 MHz before testing |
-| Mini PC → desktop, 5 GHz channel 36 | 596 Mbit/s (74.5 MB/s) | 15.00 s | 5180 MHz, 80 MHz before testing |
-| Desktop → mini PC, LAN, power saving off | 626 Mbit/s (78.25 MB/s) | 15.05 s | 5180 MHz, 80 MHz before testing |
-| Mini PC → desktop, LAN, power saving off | 493 Mbit/s (61.625 MB/s) | 15.00 s | 5180 MHz, 80 MHz before testing |
-| Desktop → mini PC, Tailscale, power saving off | 301 Mbit/s (37.625 MB/s) | 15.09 s | 5180 MHz, 80 MHz before testing |
-| Mini PC → desktop, Tailscale, power saving off | 441 Mbit/s (55.125 MB/s) | 15.01 s | 5180 MHz, 80 MHz before testing |
-
-The first six tests used TCP port 5202, one stream and the receiver’s average. Relative to the channel 44 tests, throughput in the first channel 36 pair reached **3.85×** the rate to the mini PC and **3.39×** the rate to the desktop. The first upload has no in-transfer frequency sample. Channel 36 was verified before testing. Repeat each direction on a verified band before treating these gains as typical.
-
-In the reverse tests, the mini PC reported [TCP retransmissions](https://raw.githubusercontent.com/esnet/iperf/master/src/tcp_info.c) as the sender. The count fell from 203 initially to 11 on channel 44 and 2 in the first channel 36 test. The later comparison recorded 4 over the LAN and 0 over Tailscale. These counts do not give a packet loss percentage or identify the cause.
-
-The TCP result measures the local path. File copies also depend on storage and application behavior. A local Tailscale test does not predict the upload capacity of the home internet connection when streaming away from home.
+<details>
+<summary>Proxmox only · Roaming to 5 GHz and checking the access point on channels 44 and 36</summary>
 
 ### Try 5 GHz on the mini PC
 
@@ -301,7 +307,7 @@ iw dev wlp3s0 scan freq 5220 | awk '/^BSS /{p=($0 ~ /-- associated/)} p && ($1==
 
 ### Test a different primary channel
 
-I changed only the 5 GHz primary channel from 44 to 36 and kept the configured width at 80 MHz. Channels 36, 40, 44 and 48 form [one 80 MHz block](https://www.cisco.com/web/offer/grs/189097/en-05_campus-wireless_cvd_cte_en.pdf#page=20). This tests whether changing the primary channel and reapplying the settings affects operating width.
+I changed only the 5 GHz primary channel from 44 to 36 and kept the configured width at 80 MHz. Channels 36, 40, 44 and 48 share [one 80 MHz block](https://www.arubanetworks.com/assets/poster_wave2.pdf#page=1). I wanted to see whether reapplying the settings with a different primary channel would restore the full width.
 
 After saving, **Advanced → Status → Wireless → 5GHz** showed channel 36 and 80 MHz. The router listed the mini PC on 5 GHz at its previous local address. Its link rate at that instant was 144 Mbit/s. This snapshot cannot establish the client’s channel width or sustained throughput.
 
@@ -328,7 +334,33 @@ These are Wi-Fi link snapshots. The desktop’s 1 Gbit/s Ethernet link limits th
 
 I kept channel 36 at 80 MHz after both directions improved. The earlier roam request was temporary, so verify that the client returns to 5 GHz after a future reconnect. Check the channel again before comparing the Tailscale path.
 
-## 2. Check the Tailscale path
+</details>
+
+## Latency and Tailscale
+
+### ICMP results before and after the power change
+
+The desktop sent ten Windows ICMP requests to each destination in each state. All 60 received replies. The means and medians below use the displayed individual times. The gateway values reflect Windows reporting times below 1 ms.
+
+| Target | Power saving | Mean | Median | Range |
+| --- | --- | --- | --- | --- |
+| Wired gateway | On | <1 ms | <1 ms | All <1 ms |
+| Wired gateway | Off | <1 ms | <1 ms | Nine <1 ms, one 1 ms |
+| Mini PC over LAN | On | 65.6 ms | 58 ms | 17–140 ms |
+| Mini PC over LAN | Off | 7.5 ms | 2 ms | 2–53 ms |
+| Mini PC over Tailscale | On | 43.6 ms | 38 ms | 3–112 ms |
+| Mini PC over Tailscale | Off | 3.4 ms | 3 ms | 3–4 ms |
+
+With power saving off, nine LAN replies took 2–4 ms. One 53 ms reply raised the mean to 7.5 ms. The wired gateway stayed fast while both paths to the mini PC improved. This points to Wi-Fi power saving as a major contributor to idle latency. The two short runs cannot establish a lasting advantage for either route or explain file transfer speed.
+
+### What the Tailscale comparison shows
+
+The status check immediately after the final transfer showed a direct connection to the mini PC’s LAN address. I did not sample the path continuously. The test showed a larger throughput gap for uploads than for playback. It does not establish a fixed Tailscale limit, the cost of encryption alone or a persistent relay.
+
+The earlier channel 36 pair reached 762 and 596 Mbit/s before the power change. I used the later LAN pair (626 and 493 Mbit/s) as the baseline for Tailscale. A single pair in each state cannot tell me whether power saving changed throughput. For a repeat, alternate which path runs first and compare the medians of at least three runs per direction.
+
+<details>
+<summary>Original route probes, idle latency and the temporary power saving test</summary>
 
 **First observation.** The desktop received one direct reply in 47 ms. The endpoint matched the private mobile WAN address displayed earlier by the router. The mini PC’s local Wi-Fi address was different. The default [Tailscale ping](https://tailscale.com/docs/reference/troubleshooting/network-configuration/derp-routing) stops at the first direct reply, so this sample cannot establish steady latency or the path used by a transfer.
 
@@ -368,56 +400,11 @@ iw dev wlp3s0 set power_save off
 iw dev wlp3s0 get power_save
 ```
 
-### ICMP results before and after the power change
-
-The desktop sent ten Windows ICMP requests to each destination in each state. All 60 received replies. The means and medians below use the displayed individual times. The gateway values reflect Windows reporting times below 1 ms.
-
-| Target | Power saving | Mean | Median | Range |
-| --- | --- | --- | --- | --- |
-| Wired gateway | On | <1 ms | <1 ms | All <1 ms |
-| Wired gateway | Off | <1 ms | <1 ms | Nine <1 ms, one 1 ms |
-| Mini PC over LAN | On | 65.6 ms | 58 ms | 17–140 ms |
-| Mini PC over LAN | Off | 7.5 ms | 2 ms | 2–53 ms |
-| Mini PC over Tailscale | On | 43.6 ms | 38 ms | 3–112 ms |
-| Mini PC over Tailscale | Off | 3.4 ms | 3 ms | 3–4 ms |
-
-With power saving off, nine LAN replies took 2–4 ms. One 53 ms reply raised the mean to 7.5 ms. The wired gateway stayed fast while both paths to the mini PC improved. This points to Wi-Fi power saving as a major contributor to idle latency. The two short runs cannot establish a lasting advantage for either route or explain file transfer speed.
-
 Keep power saving off for both throughput comparisons. The change was made at runtime. Check it after reconnecting or rebooting. For an optional reversal test, restore the original state with `iw dev wlp3s0 set power_save on`, repeat the LAN ping, then set it back to `off` for the server tests.
 
-### Measure TCP throughput through Tailscale
+</details>
 
-**Interpretation.** The status check immediately after the final transfer showed a direct connection to the mini PC’s LAN address. I did not sample the path continuously. The test showed a larger throughput gap for uploads than for playback. It does not establish a fixed Tailscale limit, the cost of encryption alone or a persistent relay.
-
-The earlier channel 36 pair reached 762 and 596 Mbit/s before the power change. I used the later LAN pair (626 and 493 Mbit/s) as the baseline for Tailscale. A single pair in each state cannot tell me whether power saving changed throughput. For a repeat, alternate which path runs first and compare the medians of at least three runs per direction.
-
-**Repeat the test.** Keep power saving off, the desktop on Ethernet and the mini PC on the same Wi-Fi band. Use only a trusted LAN and tailnet. In the Proxmox shell, check the radio and start two temporary listeners, each bound to its own address. The LAN listener runs in the background. Both expire after three minutes. Restart the listeners for each round.
-
-```bash
-iw dev wlp3s0 info | grep 'channel'
-iw dev wlp3s0 get power_save
-LAN=$(ip -4 -o addr show dev wlp3s0 scope global | awk 'NR==1 {print $4}' | cut -d/ -f1)
-TS=$(tailscale ip -4)
-if [ -n "$LAN" ] && [ -n "$TS" ]; then
-    timeout 180s iperf3 -s -B "$LAN" -p 5202 -i 0 &
-    timeout 180s iperf3 -s -B "$TS" -p 5203 -i 0
-fi
-```
-
-In Windows PowerShell, use the same addresses as in the ICMP checks. After both listeners start, run each test in sequence. Check the Tailscale route after each tunneled transfer.
-
-```powershell
-iperf3.exe -c $mini -p 5202 -t 15 -i 0
-iperf3.exe -c $mini -p 5202 -t 15 -i 0 -R
-iperf3.exe -c $peer -p 5203 -t 15 -i 0
-tailscale status | Select-String -SimpleMatch "$peer "
-iperf3.exe -c $peer -p 5203 -t 15 -i 0 -R
-tailscale status | Select-String -SimpleMatch "$peer "
-```
-
-A connection may start on a relay and switch to a direct path. To sample it during the transfer, also run `tailscale status` in a second terminal. Record the [connection type](https://tailscale.com/docs/reference/connection-types) (`direct`, `relay` or `peer-relay`), endpoint category (LAN, router WAN or other), latency and receiver rates. Keep addresses, device names and raw output private. If the peer is absent or the type is unclear, record the path as unverified.
-
-## 3. Measure the mobile internet connection
+## Mobile internet results
 
 I ran [Cloudflare Speed Test](https://speed.cloudflare.com/) on the Windows desktop. Its active default routes used the 1 Gbit/s Ethernet connection. The test identified the expected mobile carrier and used IPv6. This path includes the mobile uplink and the route to Cloudflare. The earlier LAN tests stayed inside the home.
 
@@ -436,7 +423,12 @@ I ran [Cloudflare Speed Test](https://speed.cloudflare.com/) on the Windows desk
 
 **What matters for this homelab.** Uploading to the internet had the largest effect on response time. A remote Jellyfin stream uses the same home uplink as game traffic and off-site backups. I’d start with a single remote stream around 10–15 Mbit/s and schedule large off-site backups outside gaming sessions. A local copy to the mini PC’s LAN address does not consume that uplink.
 
+<details>
+<summary>Cloudflare measurement limits</summary>
+
 **Limits of this run.** The first page load failed. The completed run had a long pause during the 1 MB downloads. Those samples ranged from 0.317 to 65.3 Mbit/s, while the six 10 MB downloads ranged from 128 to 216 Mbit/s. The four 10 MB uploads ranged from 56.3 to 62.3 Mbit/s. [Cloudflare’s method](https://blog.cloudflare.com/how-does-cloudflares-speed-test-really-work/) measures performance to its network across several transfer sizes. One run cannot establish peak capacity or locate the source of queueing.
+
+</details>
 
 ### Router QoS under upload load
 
@@ -457,7 +449,55 @@ I ran three more Cloudflare tests in sequence on the same wired desktop. All thr
 
 **Next check** · Repeat at a busy evening hour and test an actual game while a remote stream is active. The browser test measures the path to Cloudflare. A game server can use a different route, and the mobile connection can vary by time of day. Keep addresses, test IDs, account details and precise locations out of the public record.
 
-## 4. Compare file transfers and storage
+## Repeat the test on Debian
+
+I have yet to run this comparison on Debian. The results above came from Proxmox. Use a trusted home network, an Ethernet-connected desktop and an otherwise idle mini PC. No router port forwarding is needed. The test measures TCP traffic in memory, so the USB disk can stay unplugged.
+
+**1. Check the path.** On Debian, run `nmcli device status` and `ip -br -4 addr`. Note the Wi-Fi interface and its LAN address privately. Confirm that Tailscale is connected. Install `iperf3` if needed with `sudo apt-get install --no-install-recommends iperf3`. Decline running it as a permanent daemon if asked. On Windows, install a [Windows build of iperf3](https://github.com/ar51an/iperf3-win-builds) if needed and open a fresh PowerShell window.
+
+**2. On Debian**, run the block below from a Bash shell. It displays the channel and power setting before starting temporary listeners on the two specific IPv4 addresses. Expect channel 36 at 80 MHz and power saving off at home. If either listener reports an error, stop the test and check the port before proceeding.
+
+```bash
+(
+  set -e
+  read -r -p 'Wi-Fi interface: ' wifi
+  sudo iw dev "$wifi" info | grep 'channel'
+  sudo iw dev "$wifi" get power_save
+  lan=$(ip -4 -o addr show dev "$wifi" scope global | awk 'NR==1 {print $4}' | cut -d/ -f1)
+  peer=$(tailscale ip -4)
+  [ -n "$lan" ] && [ -n "$peer" ] || { echo 'Missing address'; exit 1; }
+  printf 'LAN %s\nTailscale %s\n' "$lan" "$peer"
+  timeout 180s iperf3 -s -B "$lan" -p 5202 -i 0 &
+  listener=$!
+  trap 'kill "$listener" 2>/dev/null || true' EXIT
+  timeout 180s iperf3 -s -B "$peer" -p 5203 -i 0
+)
+```
+
+**3. In Windows PowerShell**, enter the addresses shown by Debian. Confirm the LAN route uses Ethernet and note the idle ping times. If the Ethernet adapter has a different name, check it against the physical connection.
+
+```powershell
+$mini = Read-Host 'Mini PC Wi-Fi IPv4'
+$peer = Read-Host 'Mini PC Tailscale IPv4'
+(Test-NetConnection -ComputerName $mini -InformationLevel Detailed).InterfaceAlias
+ping.exe -n 10 $mini
+ping.exe -n 10 $peer
+```
+
+Run the following while both listeners are active. A normal test sends data **to** the mini PC. The `-R` test sends data **from** the mini PC.
+
+```powershell
+iperf3.exe -c $mini -p 5202 -t 15 -i 0
+iperf3.exe -c $mini -p 5202 -t 15 -i 0 -R
+iperf3.exe -c $peer -p 5203 -t 15 -i 0
+tailscale status | Select-String -SimpleMatch "$peer "
+iperf3.exe -c $peer -p 5203 -t 15 -i 0 -R
+tailscale status | Select-String -SimpleMatch "$peer "
+```
+
+**4. Record results.** Use the receiver rate. Label the Tailscale path [direct or relayed](https://tailscale.com/docs/reference/connection-types) if known. Stop the listeners with Ctrl+C or let the three-minute timers expire. Run three rounds in total, restarting the temporary listeners and checking the channel for each round. Alternate which path runs first. Compare medians. Keep raw addresses and endpoint listings private. For disk performance, use the [file copy test](#compare-file-transfers-and-storage).
+
+## Compare file transfers and storage
 
 Use the same non-sensitive video of at least 1 GB, the same transfer direction and the same client. Use a new destination filename for each copy. Wait for writes to finish. Run each available test three times and record the median. Divide file size in decimal MB by elapsed seconds to get MB/s.
 
@@ -482,7 +522,6 @@ These are diagnostic leads. A reinstall alone cannot establish what caused the o
 
 ### References
 
-- [Cisco 2.4 GHz channel table](https://www.cisco.com/en/US/docs/solutions/Enterprise/Mobility/emob30dg/RFDesign.pdf#page=3)
 - [Wireless signal fields in the supplicant driver interface](https://android.googlesource.com/platform/external/wpa_supplicant_8/+/c3b41ba025127c4a6cd2a567f9b904ea3fbaa826/src/drivers/driver.h)
 - [Debian 13 iperf3 manual](https://manpages.debian.org/trixie/iperf3/iperf3.1.en.html)
 - [Microsoft PowerShell connection diagnostics](https://learn.microsoft.com/en-us/powershell/module/nettcpip/test-netconnection)

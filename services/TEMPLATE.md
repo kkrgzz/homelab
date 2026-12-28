@@ -2,34 +2,38 @@
 
 # Service name
 
-<!-- Copy this template into a service directory, update the home link to ../../README.md and replace the prompts with observations from the deployment. -->
+<!-- Copy to services/<name>/README.md, update the home link to ../../README.md and replace the prompts. Keep secrets, live URLs and backup contents outside Git. -->
 
-**Status** · Planned
+**Status** · Planned / installed / running / retired. Record the last verification date and any important untested assumption.
 
-## Why I run it
+## Purpose and access
 
-What does it do, who needs it and what can safely stop working if it fails?
+Who needs this service? How do they reach it and sign in? Which accounts may administer it? Link to the shared access guide and document only the service-specific choices.
 
 ## Deployment
 
-Record the tested version, dependencies, storage requirements and sanitized configuration. Include a link to the upstream instructions. Publish placeholder values in `.env.example` and keep real credentials elsewhere.
+- **Version** · Record the tested image or package, source and update policy.
+- **Prerequisites** · List dependencies, storage, ports and prerequisites for safe startup.
+- **Install** · Give the order, working directory and expected outcome. Link sanitized configuration and upstream instructions. Use placeholders in `.env.example`.
 
-## Access and data
+## Data and recovery
 
-| Resource | Who needs access? | Read or write? | What survives a rebuild? |
+| Data | Location and owner | Backup method | Restore order |
 | --- | --- | --- | --- |
-| Application | | | |
-| Persistent data | | | |
-| Backups | | | |
+| Configuration and secrets | | | |
+| Application files | | | |
+| Database, if present | | | |
+
+Describe how to restore into an isolated copy, verify a known record and return to the last working setup. Record which files are safe to regenerate.
 
 ## Verification
 
-What did I test after startup and after reboot? Record the expected result, actual result and test date.
+| Check | Expected result | Observed result and date |
+| --- | --- | --- |
+| First login and core action | | Pending |
+| Unattended boot | | Pending |
+| Restore from another device | | Pending |
 
-## Recovery and removal
+## Troubleshooting and removal
 
-Which files and database exports must be restored together? How can I test that on a separate instance? What should I preserve before removing the service?
-
-## Troubleshooting
-
-Record the symptom, competing explanations, test, fix and evidence that the fix worked. Leave the cause open if it hasn’t been confirmed.
+Record the symptom, test, fix and evidence. Mark unconfirmed causes as open. Explain how to stop the service, remove its route and retain recoverable data.

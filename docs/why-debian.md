@@ -2,7 +2,7 @@
 
 # Why I moved from Proxmox to Debian
 
-**Decision** · I installed Debian 13 directly on the mini PC. I’ll use virtual machines where isolation is worth the extra work. The [network setup and recovery guide](debian-networking.md) records how the host reconnected without Ethernet after a reboot.
+**Decision** · I installed Debian 13 directly on the mini PC. I’ll use virtual machines where isolation is worth the extra work. The [installation guide](debian-installation.md) covers a rebuild. The [network setup and recovery guide](debian-networking.md) records how the host reconnected without Ethernet after a reboot.
 
 ## What changed
 
@@ -12,12 +12,12 @@ The other weak point was storage. During a Jellyfin trial, media access became u
 
 ## Service and network choices
 
-| Need | Proposed choice | How I’ll know it works |
+| Need | Approach | How I’ll know it works |
 | --- | --- | --- |
 | Move between networks | NetworkManager with DHCP, saved Wi-Fi networks and a preferred wired route | Boot without a cable, connect Ethernet, then unplug it and reconnect remotely. |
-| Manage the server without a desktop | Cockpit and SSH over Tailscale | Reach the server from a phone on mobile data without opening a router port. |
-| Try and remove apps | One Docker Compose project per app, managed through Dockge | Remove a test project and verify the study app still has its saved data. |
-| Copy media from Windows | A password-protected Samba share | Copy one file, play it in Jellyfin and confirm the player cannot modify it. |
+| Manage the server without a desktop | [Cockpit and SSH over Tailscale](remote-access.md) | Reach the server from a phone on mobile data without opening a router port. |
+| Try and remove apps | One Docker Compose project per app, managed through [Dockge](../services/dockge/README.md) | Remove a test project and verify the study app still has its saved data. |
+| Copy media from Windows | A [password-protected Samba share](storage-and-recovery.md#prevent-a-silent-write-to-the-wrong-drive) | Copy one file, play it in Jellyfin and confirm the player cannot modify it. |
 | Run an agent using a model API | A separate KVM guest with its own workspace | Check that the guest has no media mounts, host credentials or Docker socket. |
 
 The desktop’s wired connection ends at the home router. The mini PC still needs a reliable wireless path. On a typical Wi-Fi client connection, bridging multiple guest devices can require extra routing or NAT. With the main apps on Debian, I can use [libvirt’s NAT network](https://libvirt.org/formatnetwork.html#nat-based-network) for outbound traffic from a guest. Inbound access and restrictions on guest access to home devices need separate rules.
